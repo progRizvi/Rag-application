@@ -44,6 +44,32 @@ $ pnpm run start:dev
 $ pnpm run start:prod
 ```
 
+## Resumable document uploads
+
+Multipart upload-er file limit 1 GiB. Client prothome file-er metadata diye
+session create kore, tarpor response-er `partSize` (5 MiB) onujayi file slice
+kore. Part number 1 theke shuru hoy. Shesh part-e kebol baki byte-gulo pathate
+hobe.
+
+| Request | Body / response |
+| --- | --- |
+| `POST /documents/uploads` | JSON `{"filename":"report.pdf","mimeType":"application/pdf","size":12345}`. Response `201`-e `uploadId`, `partSize`, `totalParts` ar `uploadedParts` paben. |
+| `GET /documents/uploads/:uploadId` | Pending hole `uploadedParts`-e save howa part number-gulo paben. Completed hole `document` metadata paben. |
+| `PUT /documents/uploads/:uploadId/parts/:partNumber` | `multipart/form-data`-er `file` field-e ekta part pathan. Success response `204`. Completion-er age same part abar pathano jay. |
+| `POST /documents/uploads/:uploadId/complete` | Shob part save hole assembled document-er metadata ferot dey. Kono part baki thakle `409`. Eki request retry korle eki document ferot paben. |
+| `DELETE /documents/uploads/:uploadId` | Pending upload cancel kore ar saved part-gulo delete kore. Success response `204`. |
+
+Resume korte client-e `uploadId` save rakhun. Pore status check kore
+`uploadedParts`-e je part number-gulo nei, shudhu shegulo pathan. Complete hole
+document-ta existing `GET /documents`, `GET /documents/:id` ar
+`DELETE /documents/:id` route-e paben. Document ID ar upload ID eki.
+
+Multipart session, part ar completed file local disk-e
+`.data/document-uploads/`-e save hoy. Storage path change korte
+`DOCUMENT_UPLOAD_DIR` environment variable set korun. Ei storage setup ekta
+server instance-er jonno. Single-request `POST /documents/upload` route-er limit
+10 MiB.
+
 ## Run tests
 
 ```bash

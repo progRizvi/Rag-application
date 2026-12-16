@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { MultipartUploadsService } from './multipart-uploads.service.js';
 
 export interface DocumentUpload {
   originalname: string;
@@ -23,6 +24,8 @@ export class DocumentsService {
     { metadata: DocumentMetadata; content: Buffer }
   >();
 
+  constructor(private readonly multipartUploads: MultipartUploadsService) {}
+
   create(file: DocumentUpload): DocumentMetadata {
     const metadata = {
       id: randomUUID(),
@@ -36,21 +39,30 @@ export class DocumentsService {
     return metadata;
   }
 
-  findAll(): DocumentMetadata[] {
-    return Array.from(this.documents.values(), ({ metadata }) => metadata);
+  async findAll(): Promise<DocumentMetadata[]> {
+    const uploaded = await this.multipartUploads.findAllDocuments();
+    return [
+      ...Array.from(this.documents.values(), ({ metadata }) => metadata),
+      ...uploaded,
+    ];
   }
 
-  findOne(id: string): DocumentMetadata {
-    const document = this.documents.get(id);
+  async findOne(id: string): Promise<DocumentMetadata> {
+    const document =
+      this.documents.get(id)?.metadata ??
+      (await this.multipartUploads.findDocument(id));
     if (!document) {
       throw new NotFoundException('Document not found.');
     }
 
-    return document.metadata;
+    return document;
   }
 
-  remove(id: string): void {
-    if (!this.documents.delete(id)) {
+  async remove(id: string): Promise<void> {
+    if (
+      !this.documents.delete(id) &&
+      !(await this.multipartUploads.removeDocument(id))
+    ) {
       throw new NotFoundException('Document not found.');
     }
   }
