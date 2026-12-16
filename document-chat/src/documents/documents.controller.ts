@@ -39,7 +39,7 @@ export class DocumentsController {
   @UseInterceptors(
     FileInterceptor('file', { limits: { fileSize: 10 * 1024 * 1024 } }),
   )
-  upload(@UploadedFile() file?: DocumentUpload): DocumentMetadata {
+  upload(@UploadedFile() file?: DocumentUpload): Promise<DocumentMetadata> {
     if (!file?.size) {
       throw new BadRequestException(
         'Upload a non-empty file in the file field.',

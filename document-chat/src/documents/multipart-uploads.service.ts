@@ -9,7 +9,7 @@ import {
   stat,
   writeFile,
 } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import {
   BadRequestException,
@@ -19,11 +19,10 @@ import {
   PayloadTooLargeException,
 } from '@nestjs/common';
 import type { DocumentMetadata } from './documents.service.js';
+import { ifExists, resolveUploadRoot, UUID_V4 } from './local-upload-files.js';
 
 export const PART_SIZE = 5 * 1024 * 1024;
 const MAX_DOCUMENT_SIZE = 1024 * 1024 * 1024;
-const UUID_V4 =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 export interface UploadSession {
   uploadId: string;
@@ -40,20 +39,9 @@ export type UploadStatus = UploadSession &
     | { status: 'completed'; document: DocumentMetadata }
   );
 
-async function ifExists<T>(operation: Promise<T>): Promise<T | undefined> {
-  try {
-    return await operation;
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
-    throw error;
-  }
-}
-
 @Injectable()
 export class MultipartUploadsService {
-  private readonly root = resolve(
-    process.env.DOCUMENT_UPLOAD_DIR || '.data/document-uploads',
-  );
+  private readonly root = resolveUploadRoot();
   private readonly pending = new Map<string, Promise<void>>();
 
   async start(

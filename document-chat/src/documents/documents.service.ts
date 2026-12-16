@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { DocumentStorageStrategy } from './document-storage.strategy.js';
 import { MultipartUploadsService } from './multipart-uploads.service.js';
 
 export interface DocumentUpload {
@@ -19,14 +20,12 @@ export interface DocumentMetadata {
 
 @Injectable()
 export class DocumentsService {
-  private readonly documents = new Map<
-    string,
-    { metadata: DocumentMetadata; content: Buffer }
-  >();
+  constructor(
+    private readonly storage: DocumentStorageStrategy,
+    private readonly multipartUploads: MultipartUploadsService,
+  ) {}
 
-  constructor(private readonly multipartUploads: MultipartUploadsService) {}
-
-  create(file: DocumentUpload): DocumentMetadata {
+  async create(file: DocumentUpload): Promise<DocumentMetadata> {
     const metadata = {
       id: randomUUID(),
       filename: file.originalname,
@@ -35,21 +34,21 @@ export class DocumentsService {
       uploadedAt: new Date().toISOString(),
     };
 
-    this.documents.set(metadata.id, { metadata, content: file.buffer });
+    await this.storage.save(metadata, file.buffer);
     return metadata;
   }
 
   async findAll(): Promise<DocumentMetadata[]> {
-    const uploaded = await this.multipartUploads.findAllDocuments();
-    return [
-      ...Array.from(this.documents.values(), ({ metadata }) => metadata),
-      ...uploaded,
-    ];
+    const [direct, multipart] = await Promise.all([
+      this.storage.findAll(),
+      this.multipartUploads.findAllDocuments(),
+    ]);
+    return [...direct, ...multipart];
   }
 
   async findOne(id: string): Promise<DocumentMetadata> {
     const document =
-      this.documents.get(id)?.metadata ??
+      (await this.storage.findOne(id)) ??
       (await this.multipartUploads.findDocument(id));
     if (!document) {
       throw new NotFoundException('Document not found.');
@@ -60,7 +59,7 @@ export class DocumentsService {
 
   async remove(id: string): Promise<void> {
     if (
-      !this.documents.delete(id) &&
+      !(await this.storage.remove(id)) &&
       !(await this.multipartUploads.removeDocument(id))
     ) {
       throw new NotFoundException('Document not found.');

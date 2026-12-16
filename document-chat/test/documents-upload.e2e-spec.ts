@@ -132,12 +132,25 @@ describe('Resumable document uploads', () => {
     await api.delete(upload).expect(204);
     await api.get(upload).expect(404);
     await api.post(`${upload}/complete`).expect(404);
+  });
 
+  it('persists direct uploads across restarts and deletes their file bytes', async () => {
+    let api = await startApp();
+    const content = Buffer.from('%PDF-1.7');
     const { body: document } = await api
       .post('/documents/upload')
-      .attach('file', Buffer.from('%PDF-1.7'), 'existing.pdf')
+      .attach('file', content, 'existing.pdf')
       .expect(201);
+
+    const filePath = join(directory, 'direct', document.id, 'document');
+    expect(await readFile(filePath)).toEqual(content);
+
+    await app?.close();
+    api = await startApp();
     await api.get('/documents').expect(200, [document]);
+    await api.get(`/documents/${document.id}`).expect(200, document);
     await api.delete(`/documents/${document.id}`).expect(204);
+    await api.get(`/documents/${document.id}`).expect(404);
+    await expect(readFile(filePath)).rejects.toMatchObject({ code: 'ENOENT' });
   });
 });

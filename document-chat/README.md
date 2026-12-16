@@ -65,10 +65,11 @@ document-ta existing `GET /documents`, `GET /documents/:id` ar
 `DELETE /documents/:id` route-e paben. Document ID ar upload ID eki.
 
 Multipart session, part ar completed file local disk-e
-`.data/document-uploads/`-e save hoy. Storage path change korte
-`DOCUMENT_UPLOAD_DIR` environment variable set korun. Ei storage setup ekta
-server instance-er jonno. Single-request `POST /documents/upload` route-er limit
-10 MiB.
+`.data/document-uploads/`-e save hoy. `POST /documents/upload` route-er limit
+10 MiB. Ei route file ar metadata `direct/<documentId>/` subdirectory-te save
+kore, tai server restart-er poreo `GET /documents/:id` diye metadata paben.
+Storage root change korte `DOCUMENT_UPLOAD_DIR` environment variable set korun.
+Ei storage setup ekta server instance-er jonno.
 
 ## Run tests
 
