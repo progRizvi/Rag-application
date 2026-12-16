@@ -8,6 +8,28 @@ import request from 'supertest';
 import type { App } from 'supertest/types';
 import { AppModule } from '../src/app.module.js';
 
+function createTextPdf(): Buffer {
+  const textStream = 'BT /F1 12 Tf 30 100 Td (Hello from the PDF) Tj ET';
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    `<< /Length ${textStream.length} >>\nstream\n${textStream}\nendstream`,
+  ];
+  let pdf = '%PDF-1.4\n';
+  const offsets = objects.map((object, index) => {
+    const offset = pdf.length;
+    pdf += `${index + 1} 0 obj\n${object}\nendobj\n`;
+    return `${String(offset).padStart(10, '0')} 00000 n \n`;
+  });
+  const xref = pdf.length;
+  const count = objects.length + 1;
+  pdf += `xref\n0 ${count}\n0000000000 65535 f \n${offsets.join('')}`;
+  pdf += `trailer\n<< /Size ${count} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(pdf);
+}
+
 describe('Resumable document uploads', () => {
   const uploads = '/documents/uploads';
   const partSize = 5 * 1024 * 1024;
@@ -153,4 +175,59 @@ describe('Resumable document uploads', () => {
     await api.get(`/documents/${document.id}`).expect(404);
     await expect(readFile(filePath)).rejects.toMatchObject({ code: 'ENOENT' });
   });
+
+  it.each(['direct', 'resumable'])(
+    'extracts text from a %s PDF upload',
+    async (mode) => {
+      const api = await startApp();
+      const content = createTextPdf();
+      let documentId: string;
+      if (mode === 'direct') {
+        const { body } = await api
+          .post('/documents/upload')
+          .attach('file', content, 'report.pdf')
+          .expect(201);
+        documentId = body.id;
+      } else {
+        const { body } = await api
+          .post(uploads)
+          .send({
+            filename: 'report.pdf',
+            mimeType: 'application/pdf',
+            size: content.length,
+          })
+          .expect(201);
+        documentId = body.uploadId;
+        await api.get(`/documents/${documentId}/text`).expect(404);
+        await api
+          .put(`${uploads}/${documentId}/parts/1`)
+          .attach('file', content, 'part.bin')
+          .expect(204);
+        await api.post(`${uploads}/${documentId}/complete`).expect(200);
+      }
+
+      const text = 'Hello from the PDF';
+      await api.get(`/documents/${documentId}/text`).expect(200, {
+        documentId,
+        pageCount: 1,
+        text,
+        pages: [{ pageNumber: 1, text }],
+      });
+    },
+  );
+
+  it.each([
+    [415, 'plain text'],
+    [422, '%PDF-1.4\ninvalid PDF'],
+  ])(
+    'rejects unreadable upload content with status %i',
+    async (status, content) => {
+      const api = await startApp();
+      const { body } = await api
+        .post('/documents/upload')
+        .attach('file', Buffer.from(content), 'report.pdf')
+        .expect(201);
+      await api.get(`/documents/${body.id}/text`).expect(status);
+    },
+  );
 });

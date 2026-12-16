@@ -205,6 +205,11 @@ export class MultipartUploadsService {
     return session ? this.toDocument(session, info.mtime) : undefined;
   }
 
+  async readDocumentContent(id: string): Promise<Buffer | undefined> {
+    if (!(await this.findDocument(id))) return undefined;
+    return ifExists(readFile(join(this.root, id, 'document')));
+  }
+
   async removeDocument(id: string): Promise<boolean> {
     if (!UUID_V4.test(id)) return false;
     return this.withUploadLock(id, async () => {

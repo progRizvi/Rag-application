@@ -1,10 +1,10 @@
 import { Module } from '@nestjs/common';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
-import { DocumentsModule } from './documents/documents.module.js';
+import { IngestionModule } from './ingestion/ingestion.module.js';
 
 @Module({
-  imports: [DocumentsModule],
+  imports: [IngestionModule],
   controllers: [AppController],
   providers: [AppService],
 })

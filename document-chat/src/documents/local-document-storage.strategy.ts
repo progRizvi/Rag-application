@@ -53,6 +53,11 @@ export class LocalDocumentStorageStrategy implements DocumentStorageStrategy {
       : (JSON.parse(metadata) as DocumentMetadata);
   }
 
+  readContent(id: string): Promise<Buffer | undefined> {
+    if (!UUID_V4.test(id)) return Promise.resolve(undefined);
+    return ifExists(readFile(join(this.root, id, 'document')));
+  }
+
   async remove(id: string): Promise<boolean> {
     if (!UUID_V4.test(id)) return false;
     const removed = join(this.root, `removed-${id}`);

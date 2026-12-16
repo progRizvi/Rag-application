@@ -57,6 +57,16 @@ export class DocumentsService {
     return document;
   }
 
+  async readContent(id: string): Promise<Buffer> {
+    const content =
+      (await this.storage.readContent(id)) ??
+      (await this.multipartUploads.readDocumentContent(id));
+    if (content === undefined) {
+      throw new NotFoundException('Document not found.');
+    }
+    return content;
+  }
+
   async remove(id: string): Promise<void> {
     if (
       !(await this.storage.remove(id)) &&

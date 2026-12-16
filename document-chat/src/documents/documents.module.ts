@@ -12,5 +12,6 @@ import { MultipartUploadsService } from './multipart-uploads.service.js';
     MultipartUploadsService,
     { provide: DocumentStorageStrategy, useClass: LocalDocumentStorageStrategy },
   ],
+  exports: [DocumentsService],
 })
 export class DocumentsModule {}

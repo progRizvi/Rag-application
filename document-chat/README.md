@@ -71,6 +71,12 @@ kore, tai server restart-er poreo `GET /documents/:id` diye metadata paben.
 Storage root change korte `DOCUMENT_UPLOAD_DIR` environment variable set korun.
 Ei storage setup ekta server instance-er jonno.
 
+## PDF text extraction
+
+Upload complete hole `GET /documents/:id/text` diye PDF-er text paben. Response-e
+`documentId`, `pageCount`, combined `text` ar page-wise `pages` thake. Scanned
+PDF-e text layer na thakle API `422` dey. OCR ei flow-e nei.
+
 ## Run tests
 
 ```bash
